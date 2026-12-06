@@ -35,6 +35,19 @@ const out={html:x.body.innerHTML,css:[...x.querySelectorAll('style')].map(s=>s.t
 f.remove();done++;say('Plan: '+label+' - loading reports ('+done+' of '+GROUPS.length+')...');return out;};
 const results=[];
 for(let i=0;i<GROUPS.length;i+=4){const chunk=await Promise.all(GROUPS.slice(i,i+4).map(r=>getReport(r[1])));chunk.forEach(c=>results.push(c));}
+/* which items each service leaves out: Planning Center's include/exclude per service time (ItemTime.exclude) */
+const TZ='America/Chicago';
+const hourOf={};
+(await j('service_types/'+ST+'/plans/'+pid+'/plan_times?per_page=100')).data.forEach(t=>{if(t.attributes.time_type==='service'&&t.attributes.starts_at)hourOf[t.id]=+new Date(t.attributes.starts_at).toLocaleString('en-US',{timeZone:TZ,hour:'numeric',hour12:false}).replace(/\D/g,'')%24;});
+const itemsJ=await j('service_types/'+ST+'/plans/'+pid+'/items?include=item_times&per_page=200');
+const itimes={};(itemsJ.included||[]).filter(x=>x.type==='ItemTime').forEach(x=>{itimes[x.id]=x;});
+const items=itemsJ.data.slice().sort((a,b)=>a.attributes.sequence-b.attributes.sequence).map(it=>{
+const ex={};((it.relationships.item_times||{}).data||[]).forEach(r=>{const t=itimes[r.id];const pt=t&&t.relationships.plan_time&&t.relationships.plan_time.data;if(pt)ex[pt.id]=!!t.attributes.exclude;});
+return{title:(it.attributes.title||'').trim(),ex};});
+const svc={AM:h=>h<12,PM:h=>h>=12};
+/* an item is left off a sheet only when it's excluded from every service time that sheet covers */
+const leftOut=(it,half)=>{const ts=Object.keys(hourOf).filter(id=>svc[half](hourOf[id]));return ts.length>0&&ts.every(id=>it.ex[id]===true);};
+const norm=x=>String(x).toLowerCase().replace(/\s+/g,' ').trim();
 const stages={};
 (await j('service_types/'+ST+'/plans/'+pid+'/stages?fields[Stage]=name&per_page=100')).data.forEach(s=>{stages[s.attributes.name]=s.id;});
 say('Fitting pages...');
@@ -48,9 +61,23 @@ d.body.appendChild(bar);
 d.getElementById('pb').addEventListener('click',()=>w.print());
 const secs=[];
 results.forEach((res,k)=>{const s=d.createElement('section');s.className='rep';s.dataset.name=GROUPS[k][0];s.innerHTML=res.html;d.body.appendChild(s);secs.push(s);});
+const warns=[];
+secs.forEach(sec=>{
+const half=/ PM /.test(sec.dataset.name)?'PM':'AM';
+const drop=items.filter(it=>leftOut(it,half));
+if(!drop.length)return;
+const tbl=sec.querySelector('.pg1 table.plan');if(!tbl)return;
+/* walk the sheet's rows alongside the plan's items, in order; rows that don't name an item belong to the item above */
+const rows=[...tbl.querySelectorAll('tbody tr')];
+let p=0,cur=null;const kill=[],found=new Set();
+rows.forEach(r=>{
+const t=norm(r.textContent);
+for(let k=p;k<Math.min(items.length,p+4);k++){const ti=norm(items[k].title);if(ti&&t.indexOf(ti)>=0){cur=items[k];p=k+1;break;}}
+if(cur&&drop.includes(cur)){kill.push(r);found.add(cur);}});
+kill.forEach(r=>r.remove());
+drop.filter(it=>!found.has(it)).forEach(it=>warns.push(sec.dataset.name+': "'+it.title+'" isn\'t in the '+half+' service'+(Object.values(hourOf).filter(svc[half]).length>1?'s':'')+' but couldn\'t be found on the sheet to take off. Check it before printing.'));});
 await Promise.all([...d.images].map(i=>i.complete?1:new Promise(r=>{i.onload=i.onerror=r;})));
 await sleep(300);
-const warns=[];
 const fit=(sec,idx)=>{
 const inner=sec.querySelector('.pg1 .inner');if(!inner)return;
 const tbl=inner.querySelector('table.plan');

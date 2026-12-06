@@ -62,8 +62,31 @@ const ts=tech.length>1?Math.min(STEP,(922-coordEnd)/(tech.length-1)):STEP;
 const tx=tech.map((_,i)=>922-(tech.length-1-i)*ts);
 return{lx,cx,tx};};
 
+/* front line seating rules for singers:
+   1. alternate men and women wherever possible
+   2. the more songs someone leads, the closer to center they stand */
+function seatFrontLine(entries,info){
+const n=entries.length;if(n<2)return entries.slice();
+const songs=e=>info.songs[e.vox[0].personId]||0;
+const sex=e=>info.gender[e.vox[0].personId]||'';
+const ranked=entries.map((e,i)=>({e,i})).sort((a,b)=>songs(b.e)-songs(a.e)||a.i-b.i).map(x=>x.e);
+/* stage slots from the center out (left of center first when there are two) */
+const mid=(n-1)/2;
+const slots=Array.from({length:n},(_,i)=>i).sort((a,b)=>Math.abs(a-mid)-Math.abs(b-mid)||a-b);
+const try1=lead=>{
+const other=lead==='M'?'F':'M';
+const need=i=>(i-slots[0])%2===0?lead:other;
+const left=ranked.slice(),seat=new Array(n);
+slots.forEach(i=>{let k=left.findIndex(e=>sex(e)===need(i)||!sex(e));if(k<0)k=0;seat[i]=left.splice(k,1)[0];});
+return seat;};
+const top=sex(ranked[0]);
+if(top)return try1(top);
+/* top leader's gender unknown: use whichever pattern keeps more neighbors alternating */
+const score=seat=>seat.reduce((c,e,i)=>c+(i&&sex(e)&&sex(seat[i-1])&&sex(e)!==sex(seat[i-1])?1:0),0);
+const a=try1('M'),b=try1('F');return score(b)>score(a)?b:a;}
+
 /* full layout for Create */
-function layout(people){
+function layout(people,info){
 const out=[];const put=(p,x,y)=>out.push({p,x:Math.round(x),y:Math.round(y)});
 const band=people.filter(p=>p.team==='BAND');
 const singerIds=new Set(band.filter(isVox).map(p=>p.personId));
@@ -83,7 +106,7 @@ else{const k=PREF(p).concat(ORDER).find(k=>!used.has(k));if(k){used.add(k);xy=SL
 put(p,xy[0],xy[1]);
 if(isDrums(p)&&bySinger[p.personId]){bySinger[p.personId].vox.forEach((v,i)=>put(v,xy[0],xy[1]-20*(i+1)));front.splice(front.indexOf(bySinger[p.personId]),1);}});
 const g=front.filter(e=>e.inst&&isGuitar(e.inst)),k=front.filter(e=>e.inst&&isKeys(e.inst)),o=front.filter(e=>!(e.inst&&(isGuitar(e.inst)||isKeys(e.inst))));
-const line=[...g.slice(0,1),...o,...k,...g.slice(1)];
+const line=seatFrontLine([...g.slice(0,1),...o,...k,...g.slice(1)],info||{songs:{},gender:{}});
 const xs=frontXs(line.length);
 line.forEach((e,i)=>{if(e.inst){e.vox.forEach((v,j)=>put(v,xs[i],VOXY-20*j));put(e.inst,xs[i],INSTY);}else e.vox.forEach((v,j)=>put(v,xs[i],SOLOY-20*j));});
 const leaders=people.filter(p=>p.team==='LEADER').sort((a,b)=>rank(LEADR,a.pos)-rank(LEADR,b.pos));
@@ -107,10 +130,11 @@ const status=say('Reading the schedule...','color:#666');
 
 let hourOf,sched,jobsAll;
 const readSchedule=async()=>{
-const [times,members,stages]=await Promise.all([
+const [times,members,stages,items]=await Promise.all([
 all('service_types/'+ST+'/plans/'+pid+'/plan_times?per_page=100'),
 all('service_types/'+ST+'/plans/'+pid+'/team_members?per_page=100&include=team'),
-all('service_types/'+ST+'/plans/'+pid+'/stages?per_page=100&fields[Stage]=name')]);
+all('service_types/'+ST+'/plans/'+pid+'/stages?per_page=100&fields[Stage]=name'),
+all('service_types/'+ST+'/plans/'+pid+'/items?per_page=100&include=item_assignments,item_times')]);
 hourOf={};
 times.data.forEach(t=>{if(t.attributes.time_type==='service'&&t.attributes.starts_at)hourOf[t.id]=+new Date(t.attributes.starts_at).toLocaleString('en-US',{timeZone:TZ,hour:'numeric',hour12:false}).replace(/\D/g,'')%24;});
 const teamName={};members.included.filter(x=>x.type==='Team').forEach(t=>{teamName[t.id]=t.attributes.name.trim().toUpperCase();});
@@ -119,10 +143,29 @@ members.data.filter(d=>d.attributes.status!=='D').forEach(d=>{sched[d.id]={
 ppid:d.id,team:teamName[d.relationships.team.data&&d.relationships.team.data.id]||'',pos:d.attributes.team_position_name||'',name:d.attributes.name||'',
 personId:d.relationships.person.data?d.relationships.person.data.id:d.id,
 hours:((d.relationships.service_times&&d.relationships.service_times.data)||[]).map(x=>hourOf[x.id]).filter(h=>h!==undefined)};});
+/* songs each person leads (item assignments), only counting songs in that plot's services */
+const inc={};items.included.forEach(x=>{inc[x.type+x.id]=x;});
+const songs=items.data.filter(it=>it.attributes.item_type==='song').map(it=>{
+const ex={};((it.relationships.item_times||{}).data||[]).forEach(r=>{const t=inc['ItemTime'+r.id];const pt=t&&t.relationships.plan_time&&t.relationships.plan_time.data;if(pt)ex[pt.id]=!!t.attributes.exclude;});
+const who=((it.relationships.item_assignments||{}).data||[]).map(r=>{const a=inc['ItemAssignment'+r.id];return a&&a.relationships.assignable&&a.relationships.assignable.data&&a.relationships.assignable.data.id;}).filter(Boolean);
+return{ex,who};});
+const songCount=test=>{const ts=Object.keys(hourOf).filter(id=>test(hourOf[id]));const c={};
+songs.forEach(sg=>{if(ts.length&&ts.every(id=>sg.ex[id]===true))return;sg.who.forEach(w=>{c[w]=(c[w]||0)+1;});});return c;};
 const relevant=Object.values(sched).filter(p=>COLORS[p.team]&&(p.team!=='PRODUCTION'||isCoord(p)));
 jobsAll=PLOTS.filter(([,test])=>Object.values(hourOf).some(test)).map(([name,test])=>{
 const inService=p=>!p.hours.length||p.hours.some(test);
-return{name,test,inService,people:relevant.filter(inService),existing:stages.data.filter(s=>s.attributes.name.trim().toLowerCase()===name.toLowerCase())};});};
+return{name,test,inService,songs:songCount(test),people:relevant.filter(inService),existing:stages.data.filter(s=>s.attributes.name.trim().toLowerCase()===name.toLowerCase())};});};
+
+/* ---------- singers' gender, for alternating the front line ---------- */
+const genderOf={};
+const normG=g=>{g=String(g||'').trim().toUpperCase();return g[0]==='M'?'M':g[0]==='F'||g[0]==='W'?'F':'';};
+const loadGenders=async ids=>{
+ids=ids.filter(id=>!(id in genderOf));
+await batch(ids,async id=>{
+let g='';
+try{const r=await req('GET','people/'+id);g=normG(r.data.attributes.gender);}catch(e){}
+if(!g){try{const r=await fetch(B+'/~api/people/v2/people/'+id+'?fields[Person]=gender',{credentials:'same-origin',headers:{Accept:'application/json'}});if(r.ok)g=normG((await r.json()).data.attributes.gender);}catch(e){}}
+genderOf[id]=g;});};
 
 /* ---------- read a plot's current tags ---------- */
 const loadTags=async sid=>{
@@ -148,7 +191,11 @@ const createPlot=async job=>{
 const created=await req('POST','service_types/'+ST+'/plans/'+pid+'/stages',{data:{type:'Stage',attributes:{name:job.name},relationships:{stage_template:{data:{type:'StageTemplate',id:String(TPL)}}}}});
 const sid=created.data.id;
 if((created.data.attributes||{}).name!==job.name)await req('PATCH','service_types/'+ST+'/plans/'+pid+'/stages/'+sid,{data:{type:'Stage',attributes:{name:job.name}}});
-const spots=layout(job.people);let done=0;const fails=[];
+const vox=job.people.filter(p=>p.team==='BAND'&&isVox(p));
+await loadGenders([...new Set(vox.map(p=>p.personId))]);
+const spots=layout(job.people,{songs:job.songs,gender:genderOf});
+const unknown=[...new Set(vox.filter(p=>!genderOf[p.personId]).map(p=>first(p.name)))];
+if(unknown.length)say('<span style="color:#a8561a">'+esc(job.name)+': couldn\'t read gender for '+list(unknown)+' from Planning Center, so the men/women alternation skips them.</span>');let done=0;const fails=[];
 await batch(spots,async s=>{try{await addTag(sid,s.p,s.x,s.y);done++;}catch(e){fails.push(s.p.name);}});
 return{sid,done,fails};};
 const doCreate=async()=>{
