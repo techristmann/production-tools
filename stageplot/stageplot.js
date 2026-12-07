@@ -62,28 +62,40 @@ const ts=tech.length>1?Math.min(STEP,(922-coordEnd)/(tech.length-1)):STEP;
 const tx=tech.map((_,i)=>922-(tech.length-1-i)*ts);
 return{lx,cx,tx};};
 
-/* front line seating rules for singers:
-   1. alternate men and women wherever possible
-   2. the more songs someone leads, the closer to center they stand */
+/* front line seating rules (stage right = the right side of the plot, where keys live):
+   - a singer brings an instrument to the front only when they lead songs; otherwise the instrument
+     stays in the backline and their vocal tag goes with it
+   - front-line instrumentalists stand on the ends, never center: keys on the stage right end
+     (the loom comes from that wing), acoustic on stage right unless keys has it, then stage left,
+     any other instrument stage left first
+   - everyone else alternates men and women wherever possible, and the more songs someone leads,
+     the closer to center they stand */
+const endOrder=(n,rightFirst)=>{const o=[];for(let i=0;i<Math.ceil(n/2);i++){const l=i,r=n-1-i;(rightFirst?[r,l]:[l,r]).forEach(x=>{if(!o.includes(x))o.push(x);});}return o;};
 function seatFrontLine(entries,info){
-const n=entries.length;if(n<2)return entries.slice();
+const n=entries.length;if(!n)return[];
 const songs=e=>info.songs[e.vox[0].personId]||0;
 const sex=e=>info.gender[e.vox[0].personId]||'';
-const ranked=entries.map((e,i)=>({e,i})).sort((a,b)=>songs(b.e)-songs(a.e)||a.i-b.i).map(x=>x.e);
-/* stage slots from the center out (left of center first when there are two) */
+const seat=new Array(n);
+/* instrumentalists to the ends */
+const claim=(e,order)=>{const i=order.find(i=>!seat[i]);seat[i]=e;};
+const insts=entries.filter(e=>e.inst);
+insts.filter(e=>isKeys(e.inst)).forEach(e=>claim(e,endOrder(n,true)));
+insts.filter(e=>/acoustic/i.test(e.inst.pos)).forEach(e=>claim(e,endOrder(n,true)));
+insts.filter(e=>!isKeys(e.inst)&&!/acoustic/i.test(e.inst.pos)).forEach(e=>claim(e,endOrder(n,false)));
+/* singers fill what's left, center out */
+const ranked=entries.filter(e=>!e.inst).map((e,i)=>({e,i})).sort((a,b)=>songs(b.e)-songs(a.e)||a.i-b.i).map(x=>x.e);
+if(!ranked.length)return seat;
 const mid=(n-1)/2;
-const slots=Array.from({length:n},(_,i)=>i).sort((a,b)=>Math.abs(a-mid)-Math.abs(b-mid)||a-b);
-const try1=lead=>{
-const other=lead==='M'?'F':'M';
-const need=i=>(i-slots[0])%2===0?lead:other;
-const left=ranked.slice(),seat=new Array(n);
-slots.forEach(i=>{let k=left.findIndex(e=>sex(e)===need(i)||!sex(e));if(k<0)k=0;seat[i]=left.splice(k,1)[0];});
-return seat;};
-const top=sex(ranked[0]);
-if(top)return try1(top);
-/* top leader's gender unknown: use whichever pattern keeps more neighbors alternating */
-const score=seat=>seat.reduce((c,e,i)=>c+(i&&sex(e)&&sex(seat[i-1])&&sex(e)!==sex(seat[i-1])?1:0),0);
-const a=try1('M'),b=try1('F');return score(b)>score(a)?b:a;}
+const free=Array.from({length:n},(_,i)=>i).filter(i=>!seat[i]).sort((a,b)=>Math.abs(a-mid)-Math.abs(b-mid)||a-b);
+const fill=lead=>{const other=lead==='M'?'F':'M';const need=i=>(i-free[0])%2===0?lead:other;
+const out=seat.slice(),left=ranked.slice();
+free.forEach(i=>{let k=left.findIndex(e=>sex(e)===need(i)||!sex(e));if(k<0)k=0;out[i]=left.splice(k,1)[0];});return out;};
+const score=line=>line.reduce((c,e,i)=>c+(i&&sex(e)&&sex(line[i-1])?(sex(e)!==sex(line[i-1])?2:-1):0),0);
+const a=fill('M'),b=fill('F');
+const sa=score(a),sb=score(b);
+if(sa!==sb)return sa>sb?a:b;
+/* tie: put the top song leader in the center */
+return sex(ranked[0])==='F'?b:a;}
 
 /* full layout for Create */
 function layout(people,info){
@@ -94,7 +106,8 @@ const used=new Set();let drumsDone=false,bassDone=false;
 const back=[],front=[],bySinger={};
 band.filter(isVox).forEach(p=>{(bySinger[p.personId]=bySinger[p.personId]||{vox:[],inst:null}).vox.push(p);});
 band.filter(p=>!isVox(p)).forEach(p=>{
-if(singerIds.has(p.personId)&&!isDrums(p)&&!bySinger[p.personId].inst){bySinger[p.personId].inst=p;return;}
+const leads=info&&info.songs&&info.songs[p.personId]>0;
+if(singerIds.has(p.personId)&&!isDrums(p)&&leads&&!bySinger[p.personId].inst){bySinger[p.personId].inst=p;return;}
 back.push(p);});
 Object.values(bySinger).forEach(e=>front.push(e));
 back.sort((a,b)=>rank(BACKR,a.pos)-rank(BACKR,b.pos));
@@ -104,9 +117,9 @@ if(isDrums(p)&&!drumsDone){drumsDone=true;xy=DRUMS;}
 else if(/^bass/i.test(p.pos)&&!bassDone){bassDone=true;xy=BASS;}
 else{const k=PREF(p).concat(ORDER).find(k=>!used.has(k));if(k){used.add(k);xy=SLOTS[k];}else xy=[396+(out.length%5)*40,280];}
 put(p,xy[0],xy[1]);
-if(isDrums(p)&&bySinger[p.personId]){bySinger[p.personId].vox.forEach((v,i)=>put(v,xy[0],xy[1]-20*(i+1)));front.splice(front.indexOf(bySinger[p.personId]),1);}});
-const g=front.filter(e=>e.inst&&isGuitar(e.inst)),k=front.filter(e=>e.inst&&isKeys(e.inst)),o=front.filter(e=>!(e.inst&&(isGuitar(e.inst)||isKeys(e.inst))));
-const line=seatFrontLine([...g.slice(0,1),...o,...k,...g.slice(1)],info||{songs:{},gender:{}});
+/* a singer playing in the backline sings from their instrument */
+const e=bySinger[p.personId];if(e&&!e.inst&&front.includes(e)){e.vox.forEach((v,i)=>put(v,xy[0],xy[1]-20*(i+1)));front.splice(front.indexOf(e),1);}});
+const line=seatFrontLine(front,info||{songs:{},gender:{}});
 const xs=frontXs(line.length);
 line.forEach((e,i)=>{if(e.inst){e.vox.forEach((v,j)=>put(v,xs[i],VOXY-20*j));put(e.inst,xs[i],INSTY);}else e.vox.forEach((v,j)=>put(v,xs[i],SOLOY-20*j));});
 const leaders=people.filter(p=>p.team==='LEADER').sort((a,b)=>rank(LEADR,a.pos)-rank(LEADR,b.pos));
@@ -264,9 +277,15 @@ const vox=band.filter(isVox),inst=band.filter(p=>!isVox(p));
 /* band: stack with the same person's existing tag if they already have one */
 vox.slice().forEach(v=>{const t=tagOf(v.personId,x=>!isVox(x));if(t){place(v,t.x,t.y-20);vox.splice(vox.indexOf(v),1);}});
 inst.slice().forEach(n=>{const t=tagOf(n.personId,isVox);if(t&&!isDrums(n)){place(n,t.x,t.y+20);inst.splice(inst.indexOf(n),1);}});
+const leads=vox.length&&job.songs[vox[0].personId]>0;
+if(vox.length&&!leads&&inst.length){
+/* not leading: instrument stays in the backline and they sing from there */
+const n=inst.sort((a,b)=>rank(BACKR,a.pos)-rank(BACKR,b.pos)).shift();const xy=backFree(n);place(n,xy[0],xy[1]);
+vox.forEach((v,j)=>place(v,xy[0],xy[1]-20*(j+1)));notes.push(first(vox[0].name)+' sings from '+n.pos);vox.length=0;}
 if(vox.length){
 const pair=inst.find(n=>!isDrums(n));
-const x=frontFree();
+const ends=pair?(isKeys(pair)||/acoustic/i.test(pair.pos)?[790,160,730,220]:[160,790,220,730]):null;
+const x=ends?(ends.find(x=>free(x,VOXY)&&free(x,INSTY))||frontFree()):frontFree();
 if(pair){vox.forEach((v,j)=>place(v,x,VOXY-20*j));place(pair,x,INSTY);inst.splice(inst.indexOf(pair),1);}
 else vox.forEach((v,j)=>place(v,x,SOLOY-20*j));
 notes.push(first(vox[0].name)+' added to the front line');}
