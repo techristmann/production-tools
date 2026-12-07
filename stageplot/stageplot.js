@@ -40,7 +40,7 @@ const DRUMS=[476,118],BASS=[325,138];
 const SLOTS={R1:[630,145],R2:[770,200],L1:[180,200],L2:[70,225],R3:[620,265],L3:[330,260],C2:[476,240],L4:[60,300],R4:[860,280]};
 const ORDER=['R1','R2','L1','L2','R3','L3','C2','L4','R4'];
 const PREF=p=>{const s=p.pos;
-if(isKeys(p))return['R1','C2','R2','L1'];
+if(isKeys(p))return['L1','L3','L2','C2'];
 if(/electric 1|electric$/i.test(s))return['R2','R1','L1'];
 if(/electric/i.test(s))return['L1','R1','R2'];
 if(/acoustic|guitar/i.test(s))return['R1','R2','L1'];
@@ -62,9 +62,11 @@ const ts=tech.length>1?Math.min(STEP,(922-coordEnd)/(tech.length-1)):STEP;
 const tx=tech.map((_,i)=>922-(tech.length-1-i)*ts);
 return{lx,cx,tx};};
 
-/* front line seating rules (stage right = the right side of the plot, where keys live):
-   - a singer brings an instrument to the front only when they lead songs; otherwise the instrument
-     stays in the backline and their vocal tag goes with it
+/* front line seating rules (the plot is drawn from the audience, so stage right = the LEFT side):
+   - keys stay on stage right; a singing keys player belongs on the front line, but moves to the
+     backline when the front is crowded or much heavier than the back
+   - any other instrument comes to the front only when its player leads songs; otherwise it stays
+     in the backline and their vocal tag goes with it
    - front-line instrumentalists stand on the ends, never center: keys on the stage right end
      (the loom comes from that wing), acoustic on stage right unless keys has it, then stage left,
      any other instrument stage left first
@@ -79,9 +81,10 @@ const seat=new Array(n);
 /* instrumentalists to the ends */
 const claim=(e,order)=>{const i=order.find(i=>!seat[i]);seat[i]=e;};
 const insts=entries.filter(e=>e.inst);
-insts.filter(e=>isKeys(e.inst)).forEach(e=>claim(e,endOrder(n,true)));
-insts.filter(e=>/acoustic/i.test(e.inst.pos)).forEach(e=>claim(e,endOrder(n,true)));
-insts.filter(e=>!isKeys(e.inst)&&!/acoustic/i.test(e.inst.pos)).forEach(e=>claim(e,endOrder(n,false)));
+/* endOrder(n,false) starts at index 0 = plot left = stage right */
+insts.filter(e=>isKeys(e.inst)).forEach(e=>claim(e,endOrder(n,false)));
+insts.filter(e=>/acoustic/i.test(e.inst.pos)).forEach(e=>claim(e,endOrder(n,false)));
+insts.filter(e=>!isKeys(e.inst)&&!/acoustic/i.test(e.inst.pos)).forEach(e=>claim(e,endOrder(n,true)));
 /* singers fill what's left, center out */
 const ranked=entries.filter(e=>!e.inst).map((e,i)=>({e,i})).sort((a,b)=>songs(b.e)-songs(a.e)||a.i-b.i).map(x=>x.e);
 if(!ranked.length)return seat;
@@ -107,8 +110,15 @@ const back=[],front=[],bySinger={};
 band.filter(isVox).forEach(p=>{(bySinger[p.personId]=bySinger[p.personId]||{vox:[],inst:null}).vox.push(p);});
 band.filter(p=>!isVox(p)).forEach(p=>{
 const leads=info&&info.songs&&info.songs[p.personId]>0;
-if(singerIds.has(p.personId)&&!isDrums(p)&&leads&&!bySinger[p.personId].inst){bySinger[p.personId].inst=p;return;}
+if(singerIds.has(p.personId)&&!isDrums(p)&&(leads||isKeys(p))&&!bySinger[p.personId].inst){bySinger[p.personId].inst=p;bySinger[p.personId].optional=!leads;return;}
 back.push(p);});
+/* front/back balance: a singing keys player who doesn't lead moves back when the front line is
+   over 6 or outweighs the backline by 3 or more */
+const drumSingers=new Set(back.filter(isDrums).map(p=>p.personId));
+const frontN=()=>Object.keys(bySinger).filter(id=>!drumSingers.has(id)).length;
+Object.values(bySinger).filter(e=>e.optional).sort((a,b)=>((info&&info.songs||{})[a.vox[0].personId]||0)-((info&&info.songs||{})[b.vox[0].personId]||0)).forEach(e=>{
+const F=frontN()-Object.values(bySinger).filter(x=>x.sentBack).length,Bk=back.length;
+if(F>6||(F>=5&&F-Bk>=3)){back.push(e.inst);e.inst=null;e.sentBack=true;}});
 Object.values(bySinger).forEach(e=>front.push(e));
 back.sort((a,b)=>rank(BACKR,a.pos)-rank(BACKR,b.pos));
 back.forEach(p=>{
@@ -278,13 +288,16 @@ const vox=band.filter(isVox),inst=band.filter(p=>!isVox(p));
 vox.slice().forEach(v=>{const t=tagOf(v.personId,x=>!isVox(x));if(t){place(v,t.x,t.y-20);vox.splice(vox.indexOf(v),1);}});
 inst.slice().forEach(n=>{const t=tagOf(n.personId,isVox);if(t&&!isDrums(n)){place(n,t.x,t.y+20);inst.splice(inst.indexOf(n),1);}});
 const leads=vox.length&&job.songs[vox[0].personId]>0;
-if(vox.length&&!leads&&inst.length){
+const keysFront=vox.length&&!leads&&inst.some(n=>isKeys(n))&&[160,220].some(x=>free(x,VOXY)&&free(x,INSTY));
+if(keysFront){const k=inst.find(n=>isKeys(n));inst.splice(inst.indexOf(k),1);inst.unshift(k);}
+if(vox.length&&!leads&&!keysFront&&inst.length){
 /* not leading: instrument stays in the backline and they sing from there */
 const n=inst.sort((a,b)=>rank(BACKR,a.pos)-rank(BACKR,b.pos)).shift();const xy=backFree(n);place(n,xy[0],xy[1]);
 vox.forEach((v,j)=>place(v,xy[0],xy[1]-20*(j+1)));notes.push(first(vox[0].name)+' sings from '+n.pos);vox.length=0;}
 if(vox.length){
 const pair=inst.find(n=>!isDrums(n));
-const ends=pair?(isKeys(pair)||/acoustic/i.test(pair.pos)?[790,160,730,220]:[160,790,220,730]):null;
+/* plot left = stage right: keys and acoustic take that end first */
+const ends=pair?(isKeys(pair)||/acoustic/i.test(pair.pos)?[160,790,220,730]:[790,160,730,220]):null;
 const x=ends?(ends.find(x=>free(x,VOXY)&&free(x,INSTY))||frontFree()):frontFree();
 if(pair){vox.forEach((v,j)=>place(v,x,VOXY-20*j));place(pair,x,INSTY);inst.splice(inst.indexOf(pair),1);}
 else vox.forEach((v,j)=>place(v,x,SOLOY-20*j));
