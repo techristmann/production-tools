@@ -157,15 +157,32 @@ const inService=p=>!p.hours.length||p.hours.some(test);
 return{name,test,inService,songs:songCount(test),people:relevant.filter(inService),existing:stages.data.filter(s=>s.attributes.name.trim().toLowerCase()===name.toLowerCase())};});};
 
 /* ---------- singers' gender, for alternating the front line ---------- */
+/* order: your earlier answer in this panel, then Planning Center, then the first name, then ask you */
 const genderOf={};
+const MEN=new Set('aaron adam adrian aidan alan albert alexander andre andrew andy anthony austin ben benjamin bill billy bob bobby brad bradley brandon brendan brent brett brian bruce bryan bryce caleb carl carlos carson chad charles chase christian christopher clayton cody colby cole colin colton connor craig curtis dakota dale dalton damon dan daniel danny darren dave david dean derek dillon dominic don donald doug douglas dustin dylan ed eddie edward eli elijah eric ethan evan frank gabe gabriel garrett gary gavin george grant greg gregory hank harrison henry hunter ian isaac isaiah jack jackson jacob jaden jake james jared jarrell jason javier jay jeff jeffrey jeremiah jeremy jerry jim jimmy joe joel john johnny jon jonah jonathan jose josh joshua juan julian justin kaleb keith ken kenneth kevin kyle lance landon larry leo levi liam logan lucas luis luke marcus mark martin mason matt matthew max micah michael miguel mike mitch mitchell nate nathan nathaniel neil nicholas nick noah nolan oliver owen patrick paul peter phil philip preston randy ray raymond ricardo richard rick ricky rob robert roger ron ronald ross russell ryan samuel scott sean seth shane shawn silas spencer stephen steve steven stuart tanner ted thomas tim timothy toby todd tom tommy tony travis trent trevor tristan troy ty tyler victor vincent wade walker walter wayne wes wesley will william wyatt zach zachary zack tevo'.split(' '));
+const WOMEN=new Set('abby abigail addison adriana alexa alexis alice alicia allie allison alyssa amanda amber amy ana andrea angela angie anna anne annie april ashley audrey autumn ava bailey becca becky bella beth bethany brenda brianna bridget brittany brooke brooklyn caitlin callie camila candace cara carly carmen carol caroline carrie cassie catherine chelsea cheryl chloe christina christine cindy claire clara courtney crystal cynthia daisy danielle deanna debbie deborah denise diana diane donna eden elena elise eliza elizabeth ella ellie emily emma erica erin esther eva eve faith gabby gabriella gina grace gracie hailey haley hallie hannah hayley heather heidi holly hope isabel isabella jackie jacqueline jade jane janet jasmine jenna jennifer jenny jessica jill joanna jocelyn josie joy joyce judy julia julie kaitlyn kara karen kate katelyn katherine kathryn kathy katie kayla kaylee kelsey kendra kim kimberly kristen kristin kylie lacey laura lauren leah lily linda lindsay lindsey lisa liz lori lucy lydia lyndsey mackenzie maddie madeline madison maggie mallory mandy maria mariah marie marissa mary maya meagan megan meghan melanie melissa mia michelle mikayla miranda molly monica nancy naomi natalie nicole nina olivia paige pam pamela patricia paula rachel rebecca reagan renee rhonda ruth sabrina sadie samantha sara sarah savannah sharon shelby sierra sophia sophie stacy stephanie summer susan tara teresa tiffany tina valerie vanessa victoria whitney zoe'.split(' '));
+const GKEY='__spGender';
+const saved=()=>{try{return JSON.parse(localStorage.getItem(GKEY)||'{}');}catch(e){return{};}};
+const remember=(id,g)=>{try{const o=saved();o[id]=g;localStorage.setItem(GKEY,JSON.stringify(o));}catch(e){}};
 const normG=g=>{g=String(g||'').trim().toUpperCase();return g[0]==='M'?'M':g[0]==='F'||g[0]==='W'?'F':'';};
-const loadGenders=async ids=>{
-ids=ids.filter(id=>!(id in genderOf));
-await batch(ids,async id=>{
-let g='';
-try{const r=await req('GET','people/'+id);g=normG(r.data.attributes.gender);}catch(e){}
-if(!g){try{const r=await fetch(B+'/~api/people/v2/people/'+id+'?fields[Person]=gender',{credentials:'same-origin',headers:{Accept:'application/json'}});if(r.ok)g=normG((await r.json()).data.attributes.gender);}catch(e){}}
-genderOf[id]=g;});};
+const byName=n=>{const f=String(n||'').trim().split(/\s+/)[0].toLowerCase().replace(/[^a-z]/g,'');return MEN.has(f)?'M':WOMEN.has(f)?'F':'';};
+const askGenders=people=>new Promise(res=>{
+const box=say('<b>Who\'s a man and who\'s a woman?</b><br><span style="color:#666;font-size:12.5px">Used to alternate the front line. I couldn\'t tell from these names, and I\'ll remember your answer.</span>','margin:10px 0;padding:10px;border:1px solid #e0a24a;border-radius:7px;background:#fff8ec');
+const left=new Set(people.map(p=>p.personId));
+const bs='margin-left:6px;padding:3px 10px;border-radius:5px;border:1px solid #c9d2d8;background:#fff;cursor:pointer;font:inherit;font-size:13px';
+people.forEach(p=>{const row=document.createElement('div');row.style.cssText='margin-top:6px;display:flex;align-items:center';
+row.innerHTML='<span style="flex:1">'+esc(p.name)+'</span>';
+[['M','Man'],['F','Woman'],['','Skip']].forEach(([g,l])=>{const b=document.createElement('button');b.textContent=l;b.style.cssText=bs;
+b.onclick=()=>{genderOf[p.personId]=g;if(g)remember(p.personId,g);row.innerHTML='<span style="color:#666">'+esc(p.name)+': '+(g?l.toLowerCase():'skipped')+'</span>';left.delete(p.personId);if(!left.size)res();};row.appendChild(b);});
+box.appendChild(row);});});
+const loadGenders=async people=>{
+const mine=saved(),ask=[],seen=new Set();
+await batch(people.filter(p=>!(p.personId in genderOf)&&!seen.has(p.personId)&&seen.add(p.personId)),async p=>{
+const id=p.personId;let g=mine[id]||'';
+if(!g){try{const r=await req('GET','people/'+id);g=normG(r.data.attributes.gender);}catch(e){}}
+if(!g)g=byName(p.name);
+if(g)genderOf[id]=g;else ask.push(p);});
+if(ask.length){const st=status.textContent;status.textContent='Waiting on you below...';await askGenders(ask);status.textContent=st;}};
 
 /* ---------- read a plot's current tags ---------- */
 const loadTags=async sid=>{
@@ -192,10 +209,9 @@ const created=await req('POST','service_types/'+ST+'/plans/'+pid+'/stages',{data
 const sid=created.data.id;
 if((created.data.attributes||{}).name!==job.name)await req('PATCH','service_types/'+ST+'/plans/'+pid+'/stages/'+sid,{data:{type:'Stage',attributes:{name:job.name}}});
 const vox=job.people.filter(p=>p.team==='BAND'&&isVox(p));
-await loadGenders([...new Set(vox.map(p=>p.personId))]);
+await loadGenders(vox);
 const spots=layout(job.people,{songs:job.songs,gender:genderOf});
-const unknown=[...new Set(vox.filter(p=>!genderOf[p.personId]).map(p=>first(p.name)))];
-if(unknown.length)say('<span style="color:#a8561a">'+esc(job.name)+': couldn\'t read gender for '+list(unknown)+' from Planning Center, so the men/women alternation skips them.</span>');let done=0;const fails=[];
+let done=0;const fails=[];
 await batch(spots,async s=>{try{await addTag(sid,s.p,s.x,s.y);done++;}catch(e){fails.push(s.p.name);}});
 return{sid,done,fails};};
 const doCreate=async()=>{
