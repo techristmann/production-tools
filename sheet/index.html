@@ -11,16 +11,16 @@
 /* Layout: one reading column; install first, then the approved lists (editable by the owner) */
 :root{
   --bg:#f6f7f8; --surface:#ffffff; --fg:#1b2329; --muted:#5d6a73; --line:#dde2e6;
-  --accent:#1f6f8b; --accent-fg:#ffffff; --chip:#e6f0f4; --chip-fg:#134b5f; --warn:#a8561a; --danger:#c0392b;
+  --accent:#1f6f8b; --accent-fg:#ffffff; --chip:#e6f0f4; --chip-fg:#134b5f; --warn:#a8561a; --danger:#c0392b; --ok:#1e7b34;
   --body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#12171b; --surface:#1a2127; --fg:#e4e9ec; --muted:#9aa7b0; --line:#2c363e;
-  --accent:#6cb8d3; --accent-fg:#0d1a20; --chip:#1d3440; --chip-fg:#b9e1ef; --warn:#e3a06a; --danger:#ef7d70; color-scheme:dark}}
+  --accent:#6cb8d3; --accent-fg:#0d1a20; --chip:#1d3440; --chip-fg:#b9e1ef; --warn:#e3a06a; --danger:#ef7d70; --ok:#7fd193; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#12171b; --surface:#1a2127; --fg:#e4e9ec; --muted:#9aa7b0; --line:#2c363e;
-  --accent:#6cb8d3; --accent-fg:#0d1a20; --chip:#1d3440; --chip-fg:#b9e1ef; --warn:#e3a06a; --danger:#ef7d70; color-scheme:dark}
+  --accent:#6cb8d3; --accent-fg:#0d1a20; --chip:#1d3440; --chip-fg:#b9e1ef; --warn:#e3a06a; --danger:#ef7d70; --ok:#7fd193; color-scheme:dark}
 body{background:var(--bg);color:var(--fg);font:15px/1.6 var(--body)}
 .wrap{max-width:860px;margin:0 auto;padding-inline:20px;padding-block:40px 96px;display:flex;flex-direction:column;gap:40px}
 header{display:flex;flex-direction:column;gap:10px}
@@ -87,6 +87,7 @@ a{color:var(--accent)}
 .rv .tok{color:var(--accent)}
 .rv .orph{color:var(--warn)}
 .rv .none{color:var(--muted)}
+.rv .spc{color:var(--ok);font-weight:700}
 .rtable select,.rtable input{font:500 12.5px var(--body);padding:4px 6px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--fg);max-width:170px}
 .rtable .vr{display:flex;align-items:center;gap:2px;margin-bottom:3px}
 .rtable .wh{display:flex;flex-direction:column;gap:4px;min-width:170px}
@@ -140,6 +141,7 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);paddin
     <div class="card"><h3>Leader names</h3><p>The Leader dropdowns list people scheduled on that plan under BAND &gt; Vocals or on the LEADER team, followed by the Leader entries below. People who declined are left out.</p></div>
     <div class="card"><h3>Suggestions</h3><p>Suggestions are on when the sheet opens. Click <b>Suggestions</b> to hide or show them. A <span style="color:#1d5aa6;font-weight:600">blue</span> tag offers an entry for an empty cell. An <span style="color:#94560a;font-weight:600">orange</span> tag means what's there differs from the suggestion, like a typo, a duplicate or something left from an old template. Click a tag to use it. Nothing changes until you click.</p></div>
     <div class="card"><h3>Intentional entries</h3><p>If an entry is off the approved list or differs from the suggestion on purpose, click the <span style="color:#1e7b34;font-weight:700">✓ Intentional</span> tag under it, or choose <b>Mark intentional</b> in its dropdown. It turns <span style="color:#1e7b34;font-weight:700">green and bold</span> and stops being flagged orange. In Planning Center the note shows with two asterisks in front, like <code>** 1 BP + 1 HH</code>. Typing <code>**</code> at the start of a Custom entry marks it too. Picking a different entry clears the mark. Choose <b>Unmark intentional</b> to undo it.</p></div>
+    <div class="card"><h3>Special suggestions</h3><p>A suggestion with a <span style="color:#1e7b34;font-weight:700">★</span> is an off-list entry set up on purpose, like Podium for a candle lighting. Clicking its tag, choosing it in the dropdown or using Pre-fill saves it already marked intentional, so it shows green and bold with <code>**</code> in Planning Center.</p></div>
     <div class="card"><h3>Dashes</h3><p>A dash means "no change from the item above." Suggestions follow this, so the first song gets "Band" and the song after it gets "-".</p></div>
     <div class="card"><h3>Pre-fill</h3><p>Click <b>Pre-fill</b> to fill empty cells with their suggestion, or "-" if there isn't one. Cells that already have text are never changed. Cells with more than one suggestion stay empty for you to pick.</p></div>
     <div class="card"><h3>Hide headers</h3><p>Tick <b>Hide headers</b> at the top to hide the section header rows and see only the items.</p></div>
@@ -158,7 +160,7 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);paddin
 <details id="suggestions" class="tog">
   <summary><h2>Suggestions</h2></summary>
   <div class="sechead"><span></span><button class="btn ghost" type="button" data-edit2="" hidden="">Edit suggestions</button></div>
-  <p class="hint" data-sughint="">What the Suggestions and Pre-fill buttons offer for each kind of item. For each column, the first matching rule with a value is used. A blank cell means no suggestion, so Pre-fill puts "-" there. If a suggestion is the same as the entry above it, the tool suggests "-" instead.</p>
+  <p class="hint" data-sughint="">What the Suggestions and Pre-fill buttons offer for each kind of item. For each column, the first matching rule with a value is used. A blank cell means no suggestion, so Pre-fill puts "-" there. If a suggestion is the same as the entry above it, the tool suggests "-" instead. To suggest something that isn't on the approved list, choose <b>★ Special entry…</b> in a column's dropdown and type it. It's saved as intentional whenever it's used, and the approved lists don't change.</p>
   <div class="rtable" data-rules=""></div>
 </details>
 
@@ -206,7 +208,7 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);paddin
 </div>
 </template>
 <div id="app"></div>
-<script type="application/json" id="state">{"version":14,"updated":"2026-10-26","lists":{"Leader AM":["-","TECH","TBD"],"Leader PM":["-","TECH","TBD"],"Audio":["-","Spotify","Band","Band (Instrumental)","Teach","Teach + Video","Video","1 HH","2 HHs","1 HH + 1 BP","1 HH + 2 BP","1 BP","2 BPs"],"Lights":["-","Walk-In","Song Bright","Song Dim","Host","Generosity","Teach","Baptism","Video"],"PP: Audience":["-","Loops","Countdown","Loops + Countdown","Lyrics","Announcements","Teach","Generosity","Benediction","Video","Name Title Slide","Camera Feed"],"PP: Stage Layout":["-","Pre-Service","Worship","Host","Teach","Teach (No Timer)","Graphics","Video","Post-Service"],"PP: Timers":["-","Countdown","Service Start","Host","Teach"],"Livestream":["-","Loops + Music","Cam Only","Lyrics DSK (ProPres)","Name DSK then alternate cam and slides (or use PiP)","Slide Only","Video Only","DDR After Band Stops","Lyrics DSK + Cams 3/4 and comms","5-min countdown"]},"rules":[{"kind":"first","text":"","pos":"any","v":{"PP: Timers":["Service Start"]}},{"kind":"song","text":"","pos":"any","v":{"Leader AM":["@song_leader"],"Leader PM":["@vocals_pm"],"Audio":["Band"],"Lights":["Song Bright","Song Dim"],"PP: Audience":["Lyrics"],"PP: Stage Layout":["Worship"],"Livestream":["Lyrics DSK (ProPres)"]}},{"kind":"title","text":"TEACHING","pos":"any","v":{"Leader AM":["@teacher_am"],"Leader PM":["@teacher_pm"],"Audio":["Teach"],"Lights":["Teach"],"PP: Audience":["Teach"],"PP: Stage Layout":["Teach"],"PP: Timers":["Teach"],"Livestream":["Name DSK then alternate cam and slides (or use PiP)"]}},{"kind":"title","text":"Ministry Highlight","pos":"any","v":{"Leader AM":["@host_am"],"Leader PM":["@host_pm"],"Audio":["1 HH"],"Lights":["Host"],"PP: Audience":["Announcements"],"PP: Stage Layout":["Host"],"PP: Timers":["Host"],"Livestream":["Name DSK then alternate cam and slides (or use PiP)"]}},{"kind":"title","text":"Baptism","pos":"any","v":{"Leader AM":["-"],"Leader PM":["-"],"Audio":["1 HH + 1 BP"],"Lights":["Baptism"],"PP: Audience":["Camera Feed"],"PP: Stage Layout":["Video"],"Livestream":["Lyrics DSK + Cams 3/4 and comms"]}},{"kind":"title","text":"Video","pos":"any","v":{"Leader AM":["TECH"],"Leader PM":["TECH"],"Audio":["Video"],"Lights":["Video"],"PP: Audience":["Video"],"PP: Stage Layout":["Video"],"Livestream":["Video Only"]}},{"kind":"title","text":"Announcement Loop","pos":"top","v":{"Leader AM":["TECH"],"Leader PM":["TECH"],"Audio":["Spotify"],"Lights":["Walk-In"],"PP: Audience":["Loops"],"PP: Stage Layout":["Pre-Service"],"Livestream":["Loops + Music"]}},{"kind":"title","text":"Announcement Loop","pos":"bottom","v":{"Leader AM":["TECH"],"Leader PM":["TECH"],"Audio":["Spotify"],"Lights":["Walk-In"],"PP: Audience":["Loops"],"PP: Stage Layout":["Post-Service"],"Livestream":["DDR After Band Stops"]}},{"kind":"title","text":"Benediction","pos":"any","v":{"Leader AM":["-"],"Leader PM":["-"],"Audio":["-"],"Lights":["-"],"PP: Audience":["Benediction"],"PP: Stage Layout":["Graphics"],"Livestream":["Slide Only"]}},{"kind":"title","text":"Generosity","pos":"any","v":{"Lights":["Generosity"],"PP: Audience":["Generosity"],"PP: Stage Layout":["Graphics"],"Livestream":["Slide Only"]}}],"changelog":[{"version":14,"date":"2026-10-26","changes":["Narrower grid columns so the whole sheet fits on a 13\" MacBook screen.","One version number (v1.xx), shown both on this page and in the panel's top corner.","Intentional entries: click the green ✓ Intentional tag, or choose Mark intentional in a dropdown, to keep an off-list or unexpected entry on purpose. It shows green and bold instead of orange, and is saved in Planning Center with two asterisks in front, like ** 1 BP + 1 HH. Typing ** at the start of a Custom entry marks it too.","Livestream list rewritten. Removed: Loops, Loops + Countdown + Music, Cam + Pro7 DSK, Cam + GFX DSK / PiP, Cam (GFX DSK) / Slides or PiP, Cam / Slides, Cam / Slides or PiP. Added: Loops + Music, Lyrics DSK (ProPres), Name DSK then alternate cam and slides (or use PiP), Lyrics DSK + Cams 3/4 and comms, 5-min countdown.","Livestream suggestions updated to match: songs → Lyrics DSK (ProPres); TEACHING and Ministry Highlight → Name DSK then alternate cam and slides (or use PiP); Baptism → Lyrics DSK + Cams 3/4 and comms; Announcement Loop at the top → Loops + Music."]}]}</script>
+<script type="application/json" id="state">{"version":16,"updated":"2026-12-01","lists":{"Leader AM":["-","TECH","TBD"],"Leader PM":["-","TECH","TBD"],"Audio":["-","Spotify","Band","Band (Instrumental)","Teach","Teach + Video","Video","1 HH","2 HHs","1 HH + 1 BP","1 HH + 2 BP","1 BP","2 BPs","Podium"],"Lights":["-","Walk-In","Song Bright","Song Dim","Host","Generosity","Teach","Baptism","Video"],"PP: Audience":["-","Loops","Countdown","Loops + Countdown","Lyrics","Announcements","Teach","Generosity","Benediction","Video","Name Title Slide","Camera Feed"],"PP: Stage Layout":["-","Pre-Service","Worship","Host","Teach","Teach (No Timer)","Graphics","Video","Post-Service"],"PP: Timers":["-","Countdown","Service Start","Host","Teach"],"Livestream":["-","Loops + Music","Cam Only","Lyrics DSK (ProPres)","Name DSK then alternate cam and slides (or use PiP)","Slide Only","Video Only","DDR After Band Stops","Lyrics DSK + Cams 3/4 and comms","5-min countdown"]},"rules":[{"kind":"first","text":"","pos":"any","v":{"PP: Timers":["Service Start"]}},{"kind":"song","text":"","pos":"any","v":{"Leader AM":["@song_leader"],"Leader PM":["@vocals_pm"],"Audio":["Band"],"Lights":["Song Bright","Song Dim"],"PP: Audience":["Lyrics"],"PP: Stage Layout":["Worship"],"Livestream":["Lyrics DSK (ProPres)"]}},{"kind":"title","text":"TEACHING","pos":"any","v":{"Leader AM":["@teacher_am"],"Leader PM":["@teacher_pm"],"Audio":["Teach"],"Lights":["Teach"],"PP: Audience":["Teach"],"PP: Stage Layout":["Teach"],"PP: Timers":["Teach"],"Livestream":["Name DSK then alternate cam and slides (or use PiP)"]}},{"kind":"title","text":"Ministry Highlight","pos":"any","v":{"Leader AM":["@host_am"],"Leader PM":["@host_pm"],"Audio":["1 HH"],"Lights":["Host"],"PP: Audience":["Announcements"],"PP: Stage Layout":["Host"],"PP: Timers":["Host"],"Livestream":["Name DSK then alternate cam and slides (or use PiP)"]}},{"kind":"title","text":"Baptism","pos":"any","v":{"Leader AM":["-"],"Leader PM":["-"],"Audio":["1 HH + 1 BP"],"Lights":["Baptism"],"PP: Audience":["Camera Feed"],"PP: Stage Layout":["Video"],"Livestream":["Lyrics DSK + Cams 3/4 and comms"]}},{"kind":"title","text":"Video","pos":"any","v":{"Leader AM":["TECH"],"Leader PM":["TECH"],"Audio":["Video"],"Lights":["Video"],"PP: Audience":["Video"],"PP: Stage Layout":["Video"],"Livestream":["Video Only"]}},{"kind":"title","text":"Announcement Loop","pos":"top","v":{"Leader AM":["TECH"],"Leader PM":["TECH"],"Audio":["Spotify"],"Lights":["Walk-In"],"PP: Audience":["Loops"],"PP: Stage Layout":["Pre-Service"],"Livestream":["Loops + Music"]}},{"kind":"title","text":"Announcement Loop","pos":"bottom","v":{"Leader AM":["TECH"],"Leader PM":["TECH"],"Audio":["Spotify"],"Lights":["Walk-In"],"PP: Audience":["Loops"],"PP: Stage Layout":["Post-Service"],"Livestream":["DDR After Band Stops"]}},{"kind":"title","text":"Benediction","pos":"any","v":{"Leader AM":["-"],"Leader PM":["-"],"Audio":["-"],"Lights":["-"],"PP: Audience":["Benediction"],"PP: Stage Layout":["Graphics"],"Livestream":["Slide Only"]}},{"kind":"title","text":"Generosity","pos":"any","v":{"Lights":["Generosity"],"PP: Audience":["Generosity"],"PP: Stage Layout":["Graphics"],"Livestream":["Slide Only"]}},{"kind":"title","text":"Candle Lighting","pos":"any","v":{"Audio":["Podium"],"Lights":["** Candle Lighting"],"PP: Audience":["** Candle Scripture"],"PP: Stage Layout":["Graphics"],"Livestream":["** Close-up on reader, scripture overlay, then wide shot for walking, then close up on candle"]}}],"changelog":[{"version":16,"date":"2026-12-01","changes":["Audio list: added Podium.","Suggestions updated."]},{"version":15,"date":"2026-12-01","changes":["Special suggestions: a suggestion rule can now offer an entry that isn't on the approved list. In Edit suggestions, choose ★ Special entry… in a column's dropdown and type it.","On the sheet, special suggestions show with a ★. Using one (its tag, the dropdown or Pre-fill) saves it already marked intentional: green and bold, with ** in Planning Center.","Special values show in green on this page. Orange now only flags a suggestion whose entry was removed from an approved list."]},{"version":14,"date":"2026-10-26","changes":["Narrower grid columns so the whole sheet fits on a 13\" MacBook screen.","One version number (v1.xx), shown both on this page and in the panel's top corner.","Intentional entries: click the green ✓ Intentional tag, or choose Mark intentional in a dropdown, to keep an off-list or unexpected entry on purpose. It shows green and bold instead of orange, and is saved in Planning Center with two asterisks in front, like ** 1 BP + 1 HH. Typing ** at the start of a Custom entry marks it too.","Livestream list rewritten. Removed: Loops, Loops + Countdown + Music, Cam + Pro7 DSK, Cam + GFX DSK / PiP, Cam (GFX DSK) / Slides or PiP, Cam / Slides, Cam / Slides or PiP. Added: Loops + Music, Lyrics DSK (ProPres), Name DSK then alternate cam and slides (or use PiP), Lyrics DSK + Cams 3/4 and comms, 5-min countdown.","Livestream suggestions updated to match: songs → Lyrics DSK (ProPres); TEACHING and Ministry Highlight → Name DSK then alternate cam and slides (or use PiP); Baptism → Lyrics DSK + Cams 3/4 and comms; Announcement Loop at the top → Loops + Music."]}]}</script>
 <script type="text/plain" id="panel-src">(async function () {
   /* Production Sheet for Planning Center Services. Lists are filled in by the install page. */
   var LIST_VERSION = __LISTVER__;
@@ -215,6 +217,9 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);paddin
   var BUILT_IN = __LISTS__;
   var CUSTOM = '__custom__', NONE = '__none__', CLEAR = '__clear__', INTENT = '__intent__', UNINTENT = '__unintent__';
   var MARK = '**';
+  function isSp(x) { return typeof x === 'string' && x.indexOf(MARK) === 0; }
+  function bare(x) { return isSp(x) ? x.slice(MARK.length).trim() : x; }
+  function lab(x) { return isSp(x) ? '★ ' + bare(x) : x; }
 
   var m = location.pathname.match(/\/plans\/(\d+)/);
   if (location.hostname !== 'services.planningcenteronline.com' || !m) {
@@ -444,11 +449,11 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);paddin
         if (it.type === 'header') return;
         it.sug = it.sug || {};
         var raw = suggest(it, cat), ruled = raw.length > 0;
-        var vals = ruled ? uniq(raw.map(function (x) { return x === state ? '-' : x; })) : ['-'];
+        var vals = ruled ? uniq(raw.map(function (x) { return bare(x) === state ? '-' : x; })) : ['-'];
         it.sug[cat] = { vals: vals, ruled: ruled };
         var v = it.notes[cat] ? it.notes[cat].content : null;
         if (v !== null && v !== '-') state = v;
-        else if (v === null && vals.length === 1 && vals[0] !== '-') state = vals[0];
+        else if (v === null && vals.length === 1 && vals[0] !== '-') state = bare(vals[0]);
       });
     });
   }
@@ -578,11 +583,11 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);paddin
       if (!SUGMODE || !it.sug || !it.sug[cat] || isInt()) return;
       var s = it.sug[cat], v = cur(), kind = null, vals = [];
       if (v === null) { kind = 'add'; vals = s.vals; }
-      else if (s.ruled && s.vals.indexOf(v) < 0) { kind = 'fix'; vals = s.vals; td.classList.add('cf'); }
+      else if (s.ruled && s.vals.filter(function (x) { return !isSp(x); }).indexOf(v) < 0) { kind = 'fix'; vals = s.vals; td.classList.add('cf'); }
       vals.slice(0, 4).forEach(function (x) {
         var b = document.createElement('button'); b.className = 'chip ' + kind;
-        b.textContent = (kind === 'add' ? '+ ' : '\u2192 ') + x;
-        b.title = kind === 'add' ? 'Click to fill with ' + x : 'Suggested: ' + x + '. Click to replace \u201c' + v + '\u201d';
+        b.textContent = (kind === 'add' ? '+ ' : '\u2192 ') + lab(x);
+        b.title = (isSp(x) ? 'Special entry, saves marked intentional. ' : '') + (kind === 'add' ? 'Click to fill with ' + bare(x) : 'Suggested: ' + bare(x)); if (kind !== 'add') b.title += '. Click to replace \u201c' + v + '\u201d';
         b.onclick = function () { save(x); };
         chipBox.appendChild(b);
       });
@@ -610,8 +615,8 @@ footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);paddin
       var v = cur(), list = opts(), html = '';
       if (v === null) html += '<option value="' + NONE + '"></option>';
       if (v !== null && list.indexOf(v) < 0) html += '<option value="' + esc(v) + '">' + esc(v) + '</option>';
-      var sg = ((it.sug && it.sug[cat] && it.sug[cat].ruled) ? it.sug[cat].vals : []).filter(function (x) { return x !== v; });
-      if (sg.length) html += '<optgroup label="Suggested">' + sg.map(function (o) { return '<option value="' + esc(o) + '">' + esc(o) + '</option>'; }).join('') + '</optgroup><optgroup label="All">';
+      var sg = ((it.sug && it.sug[cat] && it.sug[cat].ruled) ? it.sug[cat].vals : []).filter(function (x) { return !(bare(x) === v && isSp(x) === isInt()); });
+      if (sg.length) html += '<optgroup label="Suggested">' + sg.map(function (o) { return '<option value="' + esc(o) + '">' + esc(lab(o)) + '</option>'; }).join('') + '</optgroup><optgroup label="All">';
       html += list.map(function (o) { return '<option value="' + esc(o) + '">' + esc(o) + '</option>'; }).join('');
       if (sg.length) html += '</optgroup>';
       html += '<option disabled>────────</option><option value="' + CUSTOM + '">Custom…</option>' + (v !== null ? '<option value="' + CLEAR + '">Clear</option>' + (isInt() ? '<option value="' + UNINTENT + '">Unmark intentional</option>' : '<option value="' + INTENT + '">\u2713 Mark intentional</option>') : '');
@@ -769,8 +774,8 @@ var state=JSON.parse(document.getElementById('state').textContent);
         var td=el('td'); var box=el('div','rv'); var vals=(r.v||{})[c]||[];
         if(!vals.length) box.appendChild(el('span','none','—'));
         vals.forEach(function(v,i){
-          var lab=TOKENS[v]?TOKENS[v]:v; var cls=TOKENS[v]?'tok':((state.lists[c]||[]).indexOf(v)<0?'orph':'');
-          var sp=el('span',cls,(i?'or ':'')+lab); if(cls==='orph') sp.title='Not on the approved list'; box.appendChild(sp);
+          var spc=isSp(v); var lab=TOKENS[v]?TOKENS[v]:spc?'★ '+bare(v):v; var cls=TOKENS[v]?'tok':spc?'spc':((state.lists[c]||[]).indexOf(v)<0?'orph':'');
+          var sp=el('span',cls,(i?'or ':'')+lab); if(cls==='orph') sp.title='Not on the approved list'; if(spc) sp.title='Special entry: saved as intentional (**) when used'; box.appendChild(sp);
         });
         td.appendChild(box); tr.appendChild(td);
       });
@@ -778,16 +783,31 @@ var state=JSON.parse(document.getElementById('state').textContent);
     });
     t.appendChild(tb); wrap.appendChild(t);
   }
+  function isSp(x){return typeof x==='string'&&x.indexOf('**')===0;}
+  function bare(x){return isSp(x)?x.slice(2).trim():x;}
   function valueSelect(col,cur,onch){
+    var box=el('span'); box.style.display='contents';
     var s=el('select'); s.setAttribute('aria-label',col+' suggestion');
     var html='<option value="">— none —</option>';
     var list=(editing?editing.lists[col]:state.lists[col])||[];
-    var known=list.indexOf(cur)>=0||TOKENS[cur];
+    var known=list.indexOf(cur)>=0||TOKENS[cur]||isSp(cur);
+    if(isSp(cur)) html+='<option value="'+attr(cur)+'">★ '+attr(bare(cur))+'</option>';
     if(cur&&!known) html+='<option value="'+attr(cur)+'">⚠ '+attr(cur)+'</option>';
     if(/^Leader/.test(col)) html+='<optgroup label="From the schedule">'+Object.keys(TOKENS).map(function(k){return '<option value="'+k+'">'+attr(TOKENS[k])+'</option>';}).join('')+'</optgroup><optgroup label="Approved list">';
     html+=list.filter(function(x){return x.trim();}).map(function(x){return '<option value="'+attr(x)+'">'+attr(x)+'</option>';}).join('');
     if(/^Leader/.test(col)) html+='</optgroup>';
-    s.innerHTML=html; s.value=cur||''; s.addEventListener('change',function(){onch(s.value);}); return s;
+    html+='<option disabled>────────</option><option value="__special__">★ Special entry…</option>';
+    s.innerHTML=html; s.value=cur||'';
+    s.addEventListener('change',function(){
+      if(s.value!=='__special__'){onch(s.value);return;}
+      var inp=el('input'); inp.placeholder='Special entry, then Enter'; inp.value=isSp(cur)?bare(cur):''; inp.setAttribute('aria-label',col+' special entry');
+      var done=false;
+      function commit(ok){if(done)return;done=true;var t=inp.value.replace(/^[*]+/,'').trim();if(ok&&t)onch('** '+t);renderRulesEdit();}
+      inp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();commit(true);}else if(e.key==='Escape'){e.preventDefault();commit(false);}});
+      inp.addEventListener('blur',function(){commit(true);});
+      box.replaceChild(inp,s); inp.focus();
+    });
+    box.appendChild(s); return box;
   }
   function attr(x){return String(x).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');}
   function renderRulesEdit(){
