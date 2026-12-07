@@ -113,11 +113,12 @@ band.filter(p=>!isVox(p)).forEach(p=>{
 const leads=info&&info.songs&&info.songs[p.personId]>0;
 if(singerIds.has(p.personId)&&!isDrums(p)&&!bySinger[p.personId].inst){bySinger[p.personId].inst=p;bySinger[p.personId].optional=!leads;return;}
 back.push(p);});
-/* front line full: singers who play and don't lead sing from the backline instead, last ones first */
+/* front line full (more than 6), or a 6-person front over a backline of 2 or fewer: singers who
+   play and don't lead sing from the backline instead, last ones first */
 const drumSingers=new Set(back.filter(isDrums).map(p=>p.personId));
 let F=Object.keys(bySinger).filter(id=>!drumSingers.has(id)).length;
 Object.values(bySinger).filter(e=>e.optional&&!drumSingers.has(e.vox[0].personId)).reverse().forEach(e=>{
-if(F>FRONT_MAX){back.push(e.inst);e.inst=null;F--;}});
+if(F>FRONT_MAX||(F>=FRONT_MAX&&back.length<=2)){back.push(e.inst);e.inst=null;F--;}});
 Object.values(bySinger).forEach(e=>front.push(e));
 back.sort((a,b)=>rank(BACKR,a.pos)-rank(BACKR,b.pos));
 back.forEach(p=>{
@@ -289,7 +290,8 @@ inst.slice().forEach(n=>{const t=tagOf(n.personId,isVox);if(t&&!isDrums(n)){plac
 const leads=vox.length&&job.songs[vox[0].personId]>0;
 /* how many people already stand on the front line */
 const frontNow=new Set(placed.filter(q=>q.t.team==='BAND'&&q.y>=VOXY-60&&q.y<=INSTY+5).map(q=>q.t.personId||q.t.ppid)).size;
-if(vox.length&&!leads&&inst.some(n=>!isDrums(n))&&frontNow>=FRONT_MAX){
+const backNow=placed.filter(q=>q.t.team==='BAND'&&q.y<VOXY-60&&!isVox(q.t)).length;
+if(vox.length&&!leads&&inst.some(n=>!isDrums(n))&&(frontNow>=FRONT_MAX||(frontNow+1>=FRONT_MAX&&backNow<=2))){
 /* front line full and not leading: sing from the instrument in the backline */
 const n=inst.sort((a,b)=>rank(BACKR,a.pos)-rank(BACKR,b.pos)).shift();const xy=backFree(n);place(n,xy[0],xy[1]);
 vox.forEach((v,j)=>place(v,xy[0],xy[1]-20*(j+1)));notes.push(first(vox[0].name)+' sings from '+n.pos);vox.length=0;}
