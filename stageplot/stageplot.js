@@ -70,7 +70,8 @@ return{lx,cx,tx};};
    - front-line instrumentalists stand on the ends, never center: keys on the stage left end
      (its loom comes from the stage left wing), acoustic on the stage right end, anything else
      on whichever end is left
-   - everyone else alternates men and women wherever possible, and the more songs someone leads,
+   - the singer who leads the most songs stands center (the worship arts point person wins a tie);
+     everyone else alternates men and women wherever possible, and the more songs someone leads,
      the closer to center they stand */
 const FRONT_MAX=6;
 const endOrder=(n,rightFirst)=>{const o=[];for(let i=0;i<Math.ceil(n/2);i++){const l=i,r=n-1-i;(rightFirst?[r,l]:[l,r]).forEach(x=>{if(!o.includes(x))o.push(x);});}return o;};
@@ -87,18 +88,20 @@ insts.filter(e=>isKeys(e.inst)).forEach(e=>claim(e,endOrder(n,true)));
 insts.filter(e=>/acoustic/i.test(e.inst.pos)).forEach(e=>claim(e,endOrder(n,false)));
 insts.filter(e=>!isKeys(e.inst)&&!/acoustic/i.test(e.inst.pos)).forEach(e=>claim(e,endOrder(n,true)));
 /* singers fill what's left, center out */
-const ranked=entries.filter(e=>!e.inst).map((e,i)=>({e,i})).sort((a,b)=>songs(b.e)-songs(a.e)||a.i-b.i).map(x=>x.e);
+/* ties on songs led go to the worship arts point person */
+const pt=e=>info.point&&info.point.has(e.vox[0].personId)?1:0;
+const ranked=entries.filter(e=>!e.inst).map((e,i)=>({e,i})).sort((a,b)=>songs(b.e)-songs(a.e)||pt(b.e)-pt(a.e)||a.i-b.i).map(x=>x.e);
 if(!ranked.length)return seat;
 const mid=(n-1)/2;
 const free=Array.from({length:n},(_,i)=>i).filter(i=>!seat[i]).sort((a,b)=>Math.abs(a-mid)-Math.abs(b-mid)||a-b);
+/* the top song leader (point person on a tie) always takes the center spot */
 const fill=lead=>{const other=lead==='M'?'F':'M';const need=i=>(i-free[0])%2===0?lead:other;
-const out=seat.slice(),left=ranked.slice();
-free.forEach(i=>{let k=left.findIndex(e=>sex(e)===need(i)||!sex(e));if(k<0)k=0;out[i]=left.splice(k,1)[0];});return out;};
+const out=seat.slice(),left=ranked.slice(1);out[free[0]]=ranked[0];
+free.slice(1).forEach(i=>{let k=left.findIndex(e=>sex(e)===need(i)||!sex(e));if(k<0)k=0;out[i]=left.splice(k,1)[0];});return out;};
 const score=line=>line.reduce((c,e,i)=>c+(i&&sex(e)&&sex(line[i-1])?(sex(e)!==sex(line[i-1])?2:-1):0),0);
 const a=fill('M'),b=fill('F');
 const sa=score(a),sb=score(b);
 if(sa!==sb)return sa>sb?a:b;
-/* tie: put the top song leader in the center */
 return sex(ranked[0])==='F'?b:a;}
 
 /* full layout for Create */
@@ -233,7 +236,9 @@ const sid=created.data.id;
 if((created.data.attributes||{}).name!==job.name)await req('PATCH','service_types/'+ST+'/plans/'+pid+'/stages/'+sid,{data:{type:'Stage',attributes:{name:job.name}}});
 const vox=job.people.filter(p=>p.team==='BAND'&&isVox(p));
 await loadGenders(vox);
-const spots=layout(job.people,{songs:job.songs,gender:genderOf});
+/* worship arts point person: anyone scheduled in a position with "point" in its name for this plot's services */
+const point=new Set(job.people.filter(p=>/point/i.test(p.pos)).map(p=>p.personId));
+const spots=layout(job.people,{songs:job.songs,gender:genderOf,point});
 let done=0;const fails=[];
 await batch(spots,async s=>{try{await addTag(sid,s.p,s.x,s.y);done++;}catch(e){fails.push(s.p.name);}});
 return{sid,done,fails};};
