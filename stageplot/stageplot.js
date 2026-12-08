@@ -41,8 +41,9 @@ const SLOTS={R1:[630,145],R2:[770,200],L1:[180,200],L2:[70,225],R3:[620,265],L3:
 const ORDER=['R1','R2','L1','L2','R3','L3','C2','L4','R4'];
 const PREF=p=>{const s=p.pos;
 if(isKeys(p))return['R1','R2','R3','C2'];
-if(/electric 1|electric$/i.test(s))return['R2','R1','L1'];
-if(/electric/i.test(s))return['L1','R1','R2'];
+/* 1 on audience left / stage right (plot left), 2 on stage left, to match the console layout */
+if(/electric 1|electric$/i.test(s))return['L1','L2','R2'];
+if(/electric/i.test(s))return['R2','R1','L1'];
 if(/acoustic|guitar/i.test(s))return['L1','L2','L3'];
 if(/violin|viola|cello|fiddle|string/i.test(s))return['L1','L2','L3'];
 if(/cajon|perc|drum|bass/i.test(s))return['R3','L3','C2'];
@@ -135,6 +136,19 @@ const e=bySinger[p.personId];if(e&&!e.inst&&front.includes(e)){e.vox.forEach((v,
 const line=seatFrontLine(front,info||{songs:{},gender:{}});
 const xs=frontXs(line.length);
 line.forEach((e,i)=>{if(e.inst){e.vox.forEach((v,j)=>put(v,xs[i],VOXY-20*j));put(e.inst,xs[i],INSTY);}else e.vox.forEach((v,j)=>put(v,xs[i],SOLOY-20*j));});
+/* numbered guitars: 1 sits audience left / stage right of 2 (the console is laid out from the
+   audience). Swap people within the backline or within the front line so the numbers run left to right. */
+const num=p=>{const m=String(p.pos).match(/(\d+)/);return m?+m[1]:1;};
+const zone=y=>y<VOXY-60?'back':'front';
+['electric','acoustic'].forEach(fam=>{
+const tags=out.filter(o=>o.p.team==='BAND'&&!isVox(o.p)&&new RegExp(fam,'i').test(o.p.pos));
+['back','front'].forEach(z=>{
+const g=tags.filter(o=>zone(o.y)===z);if(g.length<2)return;
+const spots=g.map(o=>({x:o.x,y:o.y})).sort((a,b)=>a.x-b.x);
+const moves=g.slice().sort((a,b)=>num(a.p)-num(b.p)).map((o,i)=>({o,dx:spots[i].x-o.x,dy:spots[i].y-o.y}));
+moves.forEach(({o,dx,dy})=>{if(!dx&&!dy)return;
+/* the instrument and that person's vocal tags stacked on it move together */
+out.filter(q=>q.p.team==='BAND'&&q.p.personId===o.p.personId&&(q===o||(isVox(q.p)&&q.x===o.x))).forEach(q=>{q.x+=dx;q.y+=dy;});});});});
 const leaders=people.filter(p=>p.team==='LEADER').sort((a,b)=>rank(LEADR,a.pos)-rank(LEADR,b.pos));
 const coords=people.filter(isCoord);
 const tech=people.filter(p=>p.team==='WC TECH').sort((a,b)=>rank(TECHR,a.pos)-rank(TECHR,b.pos));
